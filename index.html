@@ -1,0 +1,667 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proxy Converter & QR Tool</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f4; --bg3: #efefed;
+    --text: #1a1a18; --text2: #6b6b68; --text3: #999994;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.22);
+    --green: #1D9E75; --red: #E24B4A; --blue: #185FA5;
+    --radius: 8px; --radius-lg: 12px;
+    --font: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a; --bg2: #252523; --bg3: #2e2e2b;
+      --text: #f0ede8; --text2: #a0a09a; --text3: #68685e;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.2);
+    }
+  }
+  body { font-family: var(--font); background: var(--bg3); color: var(--text); min-height: 100vh; }
+  header { background: var(--bg); border-bottom: 0.5px solid var(--border2); padding: 14px 24px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; }
+  header h1 { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+  header .sub { font-size: 11px; color: var(--text2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .container { max-width: 900px; margin: 24px auto; padding: 0 16px 48px; }
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 16px; }
+  .tabs { display: flex; border-bottom: 0.5px solid var(--border); overflow-x: auto; }
+  .tab { padding: 10px 18px; font-size: 12px; font-family: var(--font); border: none; background: transparent; color: var(--text2); cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent; transition: all 0.15s; }
+  .tab:hover { color: var(--text); background: var(--bg2); }
+  .tab.active { color: var(--text); border-bottom-color: var(--text); }
+  .panel { display: none; padding: 20px; }
+  .panel.active { display: block; }
+  label { display: block; font-size: 10px; color: var(--text2); margin-bottom: 4px; letter-spacing: 0.08em; text-transform: uppercase; }
+  input, select, textarea { width: 100%; padding: 8px 10px; font-size: 12px; font-family: var(--font); border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg2); color: var(--text); outline: none; transition: border-color 0.15s; }
+  input:focus, select:focus, textarea:focus { border-color: var(--blue); }
+  textarea { resize: vertical; min-height: 100px; line-height: 1.6; }
+  .field { margin-bottom: 12px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  @media(max-width:600px){ .row2,.row3 { grid-template-columns: 1fr; } }
+  .btn { padding: 8px 16px; font-size: 12px; font-family: var(--font); border: 0.5px solid var(--border2); border-radius: var(--radius); cursor: pointer; background: transparent; color: var(--text); transition: all 0.15s; }
+  .btn:hover { background: var(--bg2); }
+  .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .btn.primary:hover { opacity: 0.85; }
+  .btn.success { background: var(--green); color: #fff; border-color: var(--green); }
+  .btn.sm { padding: 4px 10px; font-size: 11px; }
+  .flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .flex-end { justify-content: flex-end; }
+  .mt { margin-top: 12px; }
+  .mb { margin-bottom: 12px; }
+  .divider { border: none; border-top: 0.5px solid var(--border); margin: 14px 0; }
+  .section-title { font-size: 10px; color: var(--text2); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chip { padding: 4px 12px; font-size: 11px; border: 0.5px solid var(--border2); border-radius: 99px; cursor: pointer; font-family: var(--font); color: var(--text2); transition: all 0.12s; user-select: none; }
+  .chip:hover { background: var(--bg2); }
+  .chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .output-box { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 14px; margin-top: 14px; }
+  pre.out { font-size: 11px; font-family: var(--font); color: var(--text); white-space: pre-wrap; word-break: break-all; line-height: 1.7; }
+  .badge { display: inline-block; padding: 2px 8px; font-size: 10px; border-radius: 99px; font-family: var(--font); }
+  .badge.ok { background: #EAF3DE; color: #3B6D11; }
+  .badge.err { background: #FCEBEB; color: #A32D2D; }
+  .badge.info { background: #E6F1FB; color: #185FA5; }
+  .badge.warn { background: #FAEEDA; color: #854F0B; }
+  .proxy-card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px; margin-bottom: 10px; }
+  .proxy-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
+  .proxy-name { font-size: 13px; font-weight: 600; }
+  .info-row { display: flex; justify-content: space-between; font-size: 11px; padding: 4px 0; border-bottom: 0.5px solid var(--border); gap: 8px; }
+  .info-row:last-child { border-bottom: none; }
+  .info-label { color: var(--text2); white-space: nowrap; }
+  .info-val { font-family: var(--font); font-size: 11px; word-break: break-all; text-align: right; }
+  .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0; }
+  .qr-wrap p { font-size: 11px; color: var(--text2); text-align: center; }
+  .format-hint { font-size: 11px; color: var(--text2); background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; line-height: 2; }
+  .format-hint code { background: var(--bg3); padding: 1px 5px; border-radius: 4px; font-family: var(--font); }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: var(--radius); font-size: 12px; font-family: var(--font); opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 9999; }
+  .stat-row { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .stat { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 8px 14px; font-size: 11px; }
+  .stat strong { font-size: 18px; display: block; }
+  footer { text-align: center; font-size: 11px; color: var(--text3); padding: 16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="dot"></div>
+  <div>
+    <h1>Proxy Converter & QR Tool</h1>
+    <div class="sub">Chuyển đổi định dạng proxy — Tạo QR quét vào app điện thoại</div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('import',this)">Import & Parse</button>
+      <button class="tab" onclick="switchTab('builder',this)">Builder</button>
+      <button class="tab" onclick="switchTab('batch',this)">Batch Convert</button>
+      <button class="tab" onclick="switchTab('qr',this)">QR Code</button>
+      <button class="tab" onclick="switchTab('checker',this)">Checker</button>
+    </div>
+
+    <!-- IMPORT TAB -->
+    <div class="panel active" id="tab-import">
+      <div class="format-hint">
+        <strong>Các định dạng được hỗ trợ:</strong><br>
+        HTTP proxy: <code>host:port:user:pass</code> &nbsp;|&nbsp; <code>host:port@user:pass</code> &nbsp;|&nbsp; <code>user:pass@host:port</code><br>
+        URI proxy: <code>vmess://</code> <code>vless://</code> <code>trojan://</code> <code>ss://</code> <code>hysteria2://</code> <code>socks5://</code>
+      </div>
+      <div class="field">
+        <label>Dán proxy vào đây (hỗ trợ nhiều dòng)</label>
+        <textarea id="import-input" rows="6" placeholder="113.160.241.74:40132:zithanh:920410&#10;192.168.1.1:8080:user2:pass2&#10;vmess://eyJ2IjoiMiIsInBzIjoiVGVzdCJ9&#10;trojan://password@server.com:443?sni=server.com#MyProxy"></textarea>
+      </div>
+      <div class="flex">
+        <button class="btn primary" onclick="importParse()">Phân tích</button>
+        <button class="btn" onclick="document.getElementById('import-input').value='';document.getElementById('import-output').innerHTML='';document.getElementById('import-stats').style.display='none'">Xóa</button>
+        <button class="btn sm" onclick="copyAllUris()">Sao chép tất cả URI</button>
+      </div>
+      <div id="import-stats" style="display:none; margin-top:14px">
+        <div class="stat-row" id="stat-row"></div>
+      </div>
+      <div id="import-output" style="margin-top:4px"></div>
+    </div>
+
+    <!-- BUILDER TAB -->
+    <div class="panel" id="tab-builder">
+      <div class="section-title">Loại proxy</div>
+      <div class="chip-row">
+        <span class="chip active" id="chip-http" onclick="setProto('http',this)">HTTP/HTTPS</span>
+        <span class="chip" id="chip-socks5" onclick="setProto('socks5',this)">SOCKS5</span>
+        <span class="chip" id="chip-vmess" onclick="setProto('vmess',this)">VMess</span>
+        <span class="chip" id="chip-vless" onclick="setProto('vless',this)">VLESS</span>
+        <span class="chip" id="chip-trojan" onclick="setProto('trojan',this)">Trojan</span>
+        <span class="chip" id="chip-ss" onclick="setProto('ss',this)">Shadowsocks</span>
+        <span class="chip" id="chip-hy2" onclick="setProto('hy2',this)">Hysteria2</span>
+      </div>
+      <div class="divider"></div>
+
+      <div id="form-http">
+        <div class="row2">
+          <div class="field"><label>Host / IP</label><input id="h-host" placeholder="113.160.241.74" /></div>
+          <div class="field"><label>Port</label><input id="h-port" type="number" placeholder="40132" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Username</label><input id="h-user" placeholder="zithanh" /></div>
+          <div class="field"><label>Password</label><input id="h-pass" placeholder="920410" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Scheme</label>
+            <select id="h-scheme"><option value="http">http://</option><option value="https">https://</option><option value="socks5">socks5://</option></select>
+          </div>
+          <div class="field"><label>Ghi chú (tùy chọn)</label><input id="h-remark" placeholder="MyProxy" /></div>
+        </div>
+      </div>
+
+      <div id="form-socks5" style="display:none">
+        <div class="row2">
+          <div class="field"><label>Host / IP</label><input id="sk-host" /></div>
+          <div class="field"><label>Port</label><input id="sk-port" type="number" placeholder="1080" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Username</label><input id="sk-user" /></div>
+          <div class="field"><label>Password</label><input id="sk-pass" /></div>
+        </div>
+      </div>
+
+      <div id="form-vmess" style="display:none">
+        <div class="row2">
+          <div class="field"><label>Server</label><input id="v-host" /></div>
+          <div class="field"><label>Port</label><input id="v-port" type="number" placeholder="443" /></div>
+        </div>
+        <div class="field"><label>UUID</label><input id="v-uuid" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></div>
+        <div class="row3">
+          <div class="field"><label>alterId</label><input id="v-aid" value="0" /></div>
+          <div class="field"><label>Network</label><select id="v-net"><option>tcp</option><option>ws</option><option>grpc</option></select></div>
+          <div class="field"><label>TLS</label><select id="v-tls"><option value="">none</option><option value="tls">tls</option></select></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>SNI</label><input id="v-sni" /></div>
+          <div class="field"><label>Ghi chú</label><input id="v-remark" placeholder="MyProxy" /></div>
+        </div>
+      </div>
+
+      <div id="form-vless" style="display:none">
+        <div class="row2">
+          <div class="field"><label>Server</label><input id="vl-host" /></div>
+          <div class="field"><label>Port</label><input id="vl-port" type="number" /></div>
+        </div>
+        <div class="field"><label>UUID</label><input id="vl-uuid" /></div>
+        <div class="row3">
+          <div class="field"><label>Network</label><select id="vl-net"><option>tcp</option><option>ws</option><option>grpc</option></select></div>
+          <div class="field"><label>Security</label><select id="vl-tls"><option value="none">none</option><option value="tls">tls</option><option value="reality">reality</option></select></div>
+          <div class="field"><label>SNI</label><input id="vl-sni" /></div>
+        </div>
+        <div class="field"><label>Flow</label><select id="vl-flow"><option value="">none</option><option>xtls-rprx-vision</option></select></div>
+        <div class="field"><label>Ghi chú</label><input id="vl-remark" /></div>
+      </div>
+
+      <div id="form-trojan" style="display:none">
+        <div class="row2">
+          <div class="field"><label>Server</label><input id="tj-host" /></div>
+          <div class="field"><label>Port</label><input id="tj-port" type="number" value="443" /></div>
+        </div>
+        <div class="field"><label>Password</label><input id="tj-pass" /></div>
+        <div class="row2">
+          <div class="field"><label>SNI</label><input id="tj-sni" /></div>
+          <div class="field"><label>Ghi chú</label><input id="tj-remark" /></div>
+        </div>
+      </div>
+
+      <div id="form-ss" style="display:none">
+        <div class="row2">
+          <div class="field"><label>Server</label><input id="ss-host" /></div>
+          <div class="field"><label>Port</label><input id="ss-port" type="number" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Method</label>
+            <select id="ss-method"><option>aes-256-gcm</option><option>aes-128-gcm</option><option>chacha20-ietf-poly1305</option><option>xchacha20-ietf-poly1305</option></select>
+          </div>
+          <div class="field"><label>Password</label><input id="ss-pass" /></div>
+        </div>
+        <div class="field"><label>Ghi chú</label><input id="ss-remark" /></div>
+      </div>
+
+      <div id="form-hy2" style="display:none">
+        <div class="row2">
+          <div class="field"><label>Server</label><input id="hy-host" /></div>
+          <div class="field"><label>Port</label><input id="hy-port" type="number" value="443" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Password</label><input id="hy-pass" /></div>
+          <div class="field"><label>SNI</label><input id="hy-sni" /></div>
+        </div>
+        <div class="field"><label>Ghi chú</label><input id="hy-remark" /></div>
+      </div>
+
+      <div class="flex mt">
+        <button class="btn primary" onclick="buildUri()">Tạo URI</button>
+        <button class="btn" onclick="clearBuilder()">Xóa</button>
+      </div>
+      <div class="output-box" id="builder-output" style="display:none">
+        <div class="section-title" style="margin-bottom:6px">Kết quả URI</div>
+        <pre class="out" id="built-uri"></pre>
+        <div class="flex mt flex-end">
+          <button class="btn sm" onclick="copyEl('built-uri')">Sao chép</button>
+          <button class="btn sm success" onclick="genQRFromEl('built-uri','qr-builder')">Tạo QR Code</button>
+        </div>
+        <div id="qr-builder"></div>
+      </div>
+    </div>
+
+    <!-- BATCH CONVERT TAB -->
+    <div class="panel" id="tab-batch">
+      <div class="format-hint">Dán nhiều proxy (HTTP hoặc URI) mỗi dòng. Chọn định dạng xuất bên dưới.</div>
+      <div class="field">
+        <label>Danh sách proxy</label>
+        <textarea id="batch-input" rows="8" placeholder="113.160.241.74:40132:user:pass&#10;vmess://...&#10;trojan://..."></textarea>
+      </div>
+      <div class="section-title">Xuất ra định dạng</div>
+      <div class="chip-row">
+        <span class="chip active" id="bfmt-clash" onclick="setBFmt('clash',this)">Clash YAML</span>
+        <span class="chip" id="bfmt-singbox" onclick="setBFmt('singbox',this)">Sing-Box JSON</span>
+        <span class="chip" id="bfmt-v2ray" onclick="setBFmt('v2ray',this)">V2Ray JSON</span>
+        <span class="chip" id="bfmt-uri" onclick="setBFmt('uri',this)">Danh sách URI</span>
+        <span class="chip" id="bfmt-hpu" onclick="setBFmt('hpu',this)">host:port:user:pass</span>
+      </div>
+      <div class="flex mt">
+        <button class="btn primary" onclick="batchConvert()">Chuyển đổi</button>
+        <button class="btn" onclick="copyEl('batch-out')">Sao chép kết quả</button>
+        <button class="btn sm" onclick="downloadText('batch-out','output')">Tải file</button>
+      </div>
+      <div class="output-box" id="batch-output" style="display:none">
+        <pre class="out" id="batch-out"></pre>
+      </div>
+    </div>
+
+    <!-- QR TAB -->
+    <div class="panel" id="tab-qr">
+      <div class="field">
+        <label>Dán URI proxy hoặc text để tạo QR Code</label>
+        <textarea id="qr-input" rows="3" placeholder="vmess://... hoặc 113.160.241.74:40132:user:pass"></textarea>
+      </div>
+      <div class="flex">
+        <button class="btn primary" onclick="genQRManual()">Tạo QR Code</button>
+        <button class="btn" onclick="document.getElementById('qr-manual-out').innerHTML=''">Xóa</button>
+      </div>
+      <div id="qr-manual-out" style="margin-top:12px"></div>
+    </div>
+
+    <!-- CHECKER TAB -->
+    <div class="panel" id="tab-checker">
+      <div class="field">
+        <label>URI proxy cần kiểm tra cú pháp</label>
+        <textarea id="check-input" rows="4" placeholder="vmess://...&#10;vless://...&#10;113.160.241.74:40132:user:pass"></textarea>
+      </div>
+      <button class="btn primary" onclick="checkProxy()">Phân tích cú pháp</button>
+      <div id="check-output" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <footer>Proxy Converter & QR Tool — Hỗ trợ VMess, VLESS, Trojan, Shadowsocks, Hysteria2, TUIC, HTTP/SOCKS5</footer>
+</div>
+
+<div class="toast" id="toast">Đã sao chép!</div>
+
+<script>
+let curProto = 'http';
+let bFmt = 'clash';
+let _qrCtr = 0;
+let _parsedProxies = [];
+
+// ---- TABS ----
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ---- PROTO BUILDER ----
+function setProto(p, el) {
+  curProto = p;
+  document.querySelectorAll('.chip[id^=chip-]').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  ['http','socks5','vmess','vless','trojan','ss','hy2'].forEach(x => {
+    const f = document.getElementById('form-' + x);
+    if (f) f.style.display = 'none';
+  });
+  document.getElementById('form-' + p).style.display = 'block';
+}
+
+function setBFmt(f, el) {
+  bFmt = f;
+  document.querySelectorAll('[id^=bfmt-]').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ---- CORE PARSE ----
+function parseAnyProxy(line) {
+  line = line.trim();
+  if (!line || line.startsWith('#')) return null;
+  const schemes = ['vmess://','vless://','trojan://','ss://','hysteria2://','hy2://','tuic://','socks5://','socks4://','http://','https://'];
+  for (const s of schemes) {
+    if (line.toLowerCase().startsWith(s)) return parseUri(line);
+  }
+  // host:port:user:pass
+  const atSplit = line.split('@');
+  if (atSplit.length === 2) {
+    const L = atSplit[0].split(':'), R = atSplit[1].split(':');
+    if (L.length >= 2 && R.length >= 2 && /^\d+$/.test(R[R.length-1]))
+      return { type:'http', host: R.slice(0,-1).join(':'), port: R[R.length-1], user: L[0], pass: L.slice(1).join(':') };
+    if (L.length >= 2 && /^\d+$/.test(L[1]) && R.length >= 2)
+      return { type:'http', host: L[0], port: L[1], user: R[0], pass: R.slice(1).join(':') };
+  }
+  const parts = line.split(':');
+  if (parts.length >= 4 && /^\d+$/.test(parts[1]))
+    return { type:'http', host: parts[0], port: parts[1], user: parts[2], pass: parts.slice(3).join(':') };
+  if (parts.length === 2 && /^\d+$/.test(parts[1]))
+    return { type:'http', host: parts[0], port: parts[1], user: '', pass: '' };
+  return null;
+}
+
+function parseUri(uri) {
+  try {
+    if (uri.startsWith('vmess://')) {
+      const j = JSON.parse(atob(uri.slice(8)));
+      return { type:'vmess', host: j.add, port: j.port, uuid: j.id, aid: j.aid||'0', net: j.net||'tcp', tls: j.tls||'', sni: j.sni||'', path: j.path||'', remark: j.ps||'' };
+    }
+    if (uri.startsWith('vless://')) {
+      const u = new URL(uri); const p = Object.fromEntries(u.searchParams);
+      return { type:'vless', host: u.hostname, port: u.port, uuid: u.username, remark: decodeURIComponent(u.hash.slice(1)), ...p };
+    }
+    if (uri.startsWith('trojan://')) {
+      const u = new URL(uri);
+      return { type:'trojan', host: u.hostname, port: u.port, password: u.username, sni: u.searchParams.get('sni')||'', network: u.searchParams.get('type')||'tcp', remark: decodeURIComponent(u.hash.slice(1)) };
+    }
+    if (uri.startsWith('ss://')) {
+      const u = new URL(uri); let cred = '';
+      try { cred = atob(u.username); } catch(e) { cred = decodeURIComponent(u.username); }
+      const [m, ...r] = cred.split(':');
+      return { type:'ss', host: u.hostname, port: u.port, cipher: m, password: r.join(':'), remark: decodeURIComponent(u.hash.slice(1)) };
+    }
+    if (uri.startsWith('hysteria2://') || uri.startsWith('hy2://')) {
+      const u = new URL(uri);
+      return { type:'hysteria2', host: u.hostname, port: u.port, password: u.username, sni: u.searchParams.get('sni')||'', obfs: u.searchParams.get('obfs')||'', remark: decodeURIComponent(u.hash.slice(1)) };
+    }
+    if (uri.startsWith('tuic://')) {
+      const u = new URL(uri);
+      return { type:'tuic', host: u.hostname, port: u.port, uuid: u.username, password: u.password, sni: u.searchParams.get('sni')||'', remark: decodeURIComponent(u.hash.slice(1)) };
+    }
+    if (uri.startsWith('socks5://') || uri.startsWith('socks4://')) {
+      const u = new URL(uri);
+      return { type: uri.startsWith('socks5') ? 'socks5' : 'socks4', host: u.hostname, port: u.port, user: u.username, pass: u.password };
+    }
+    if (uri.startsWith('http://') || uri.startsWith('https://')) {
+      const u = new URL(uri);
+      return { type:'http', host: u.hostname, port: u.port||'80', user: u.username, pass: u.password };
+    }
+  } catch(e) {}
+  return null;
+}
+
+function proxyToUri(p) {
+  if (p.type === 'http' || p.type === 'socks5' || p.type === 'socks4') {
+    const s = p.type;
+    if (p.user && p.pass) return `${s}://${encodeURIComponent(p.user)}:${encodeURIComponent(p.pass)}@${p.host}:${p.port}`;
+    return `${s}://${p.host}:${p.port}`;
+  }
+  if (p.type === 'vmess') {
+    return 'vmess://' + btoa(JSON.stringify({ v:'2', ps: p.remark||'proxy', add: p.host, port: p.port, id: p.uuid||p.id, aid: p.aid||'0', scy:'auto', net: p.net||'tcp', tls: p.tls||'', sni: p.sni||'', path: p.path||'' }));
+  }
+  if (p.type === 'vless') {
+    const params = new URLSearchParams({ type: p.net||p.network||p.type_||'tcp', encryption: p.encryption||'none' });
+    if (p.security && p.security !== 'none') params.set('security', p.security);
+    if (p.sni) params.set('sni', p.sni);
+    if (p.flow) params.set('flow', p.flow);
+    return `vless://${p.uuid}@${p.host}:${p.port}?${params}#${encodeURIComponent(p.remark||'proxy')}`;
+  }
+  if (p.type === 'trojan') {
+    const params = new URLSearchParams({ type: p.network||'tcp', security:'tls' });
+    if (p.sni) params.set('sni', p.sni);
+    return `trojan://${p.password}@${p.host}:${p.port}?${params}#${encodeURIComponent(p.remark||'proxy')}`;
+  }
+  if (p.type === 'ss') {
+    const cred = btoa(`${p.cipher}:${p.password}`);
+    return `ss://${cred}@${p.host}:${p.port}#${encodeURIComponent(p.remark||'proxy')}`;
+  }
+  if (p.type === 'hysteria2') {
+    const params = new URLSearchParams();
+    if (p.sni) params.set('sni', p.sni);
+    return `hysteria2://${p.password}@${p.host}:${p.port}?${params}#${encodeURIComponent(p.remark||'proxy')}`;
+  }
+  if (p.type === 'tuic') {
+    const params = new URLSearchParams();
+    if (p.sni) params.set('sni', p.sni);
+    return `tuic://${p.uuid}:${p.password}@${p.host}:${p.port}?${params}#${encodeURIComponent(p.remark||'proxy')}`;
+  }
+  return JSON.stringify(p);
+}
+
+// ---- IMPORT TAB ----
+function importParse() {
+  const lines = document.getElementById('import-input').value.trim().split('\n').filter(l => l.trim() && !l.startsWith('#'));
+  const container = document.getElementById('import-output');
+  container.innerHTML = '';
+  _parsedProxies = [];
+  let ok = 0, fail = 0;
+
+  const typeCounts = {};
+  lines.forEach((line, idx) => {
+    const p = parseAnyProxy(line.trim());
+    if (!p) {
+      fail++;
+      container.innerHTML += `<div class="proxy-card"><div class="proxy-card-header"><span class="proxy-name" style="color:var(--text2)">Dòng ${idx+1}</span><span class="badge err">Không nhận diện</span></div><pre class="out" style="font-size:10px;color:var(--text2)">${escHtml(line)}</pre></div>`;
+      return;
+    }
+    ok++;
+    typeCounts[p.type] = (typeCounts[p.type]||0) + 1;
+    _parsedProxies.push(p);
+    const uri = proxyToUri(p);
+    const qrId = 'qrc-' + (++_qrCtr);
+    const label = p.remark || (p.host + ':' + p.port);
+    const typeColor = { http:'warn', socks5:'warn', vmess:'info', vless:'info', trojan:'ok', ss:'ok', hysteria2:'ok', tuic:'ok' }[p.type] || 'info';
+
+    const rows = Object.entries(p).filter(([k,v]) => !['type','remark'].includes(k) && v !== undefined && v !== '' && v !== null)
+      .map(([k,v]) => `<div class="info-row"><span class="info-label">${k}</span><span class="info-val">${escHtml(String(v))}</span></div>`).join('');
+
+    container.innerHTML += `
+    <div class="proxy-card">
+      <div class="proxy-card-header">
+        <span class="proxy-name">${escHtml(label)}</span>
+        <div class="flex" style="gap:6px">
+          <span class="badge ${typeColor}">${p.type.toUpperCase()}</span>
+          <button class="btn sm" onclick="copyStr('${escAttr(uri)}')">URI</button>
+          <button class="btn sm" onclick="copyStr('${escAttr(p.host+':'+p.port+(p.user?':'+p.user:'')+(p.pass?':'+p.pass:''))}')">host:port</button>
+          <button class="btn sm success" onclick="toggleQR('${qrId}','${escAttr(uri)}')">QR Code</button>
+        </div>
+      </div>
+      ${rows}
+      <div id="${qrId}" style="display:none"></div>
+    </div>`;
+  });
+
+  // Stats
+  const statRow = document.getElementById('stat-row');
+  statRow.innerHTML = `<div class="stat"><strong>${ok}</strong> proxy hợp lệ</div><div class="stat"><strong>${fail}</strong> lỗi</div>` +
+    Object.entries(typeCounts).map(([t,n]) => `<div class="stat"><strong>${n}</strong> ${t.toUpperCase()}</div>`).join('');
+  document.getElementById('import-stats').style.display = 'flex';
+}
+
+function copyAllUris() {
+  const uris = _parsedProxies.map(p => proxyToUri(p)).join('\n');
+  if (!uris) { showToast('Chưa có proxy nào!'); return; }
+  copyStr(uris);
+}
+
+function toggleQR(id, uri) {
+  const el = document.getElementById(id);
+  if (el.style.display === 'none') {
+    el.style.display = 'block';
+    if (!el.dataset.done) {
+      el.dataset.done = '1';
+      const innerId = 'qri-' + id;
+      el.innerHTML = `<div class="qr-wrap"><div id="${innerId}"></div><p>Quét bằng Shadowrocket / V2RayNG / Sing-Box / Hiddify</p><button class="btn sm" onclick="dlQR('${innerId}')">Tải ảnh QR</button></div>`;
+      try { new QRCode(document.getElementById(innerId), { text: uri, width:200, height:200, colorDark:'#000', colorLight:'#fff', correctLevel: QRCode.CorrectLevel.M }); } catch(e) {}
+    }
+  } else { el.style.display = 'none'; }
+}
+
+// ---- BUILDER ----
+function buildUri() {
+  const g = id => document.getElementById(id)?.value?.trim() || '';
+  let uri = '';
+  if (curProto === 'http') {
+    const s = g('h-scheme'), u = g('h-user'), pw = g('h-pass'), h = g('h-host'), port = g('h-port');
+    uri = (u && pw) ? `${s}://${encodeURIComponent(u)}:${encodeURIComponent(pw)}@${h}:${port}` : `${s}://${h}:${port}`;
+  } else if (curProto === 'socks5') {
+    const u = g('sk-user'), pw = g('sk-pass'), h = g('sk-host'), port = g('sk-port');
+    uri = (u && pw) ? `socks5://${encodeURIComponent(u)}:${encodeURIComponent(pw)}@${h}:${port}` : `socks5://${h}:${port}`;
+  } else if (curProto === 'vmess') {
+    uri = 'vmess://' + btoa(JSON.stringify({ v:'2', ps: g('v-remark')||'proxy', add: g('v-host'), port: g('v-port'), id: g('v-uuid'), aid: g('v-aid')||'0', scy:'auto', net: g('v-net'), tls: g('v-tls'), sni: g('v-sni') }));
+  } else if (curProto === 'vless') {
+    const p = new URLSearchParams({ type: g('vl-net'), encryption:'none', security: g('vl-tls') });
+    if (g('vl-sni')) p.set('sni', g('vl-sni'));
+    if (g('vl-flow')) p.set('flow', g('vl-flow'));
+    uri = `vless://${g('vl-uuid')}@${g('vl-host')}:${g('vl-port')}?${p}#${encodeURIComponent(g('vl-remark')||'proxy')}`;
+  } else if (curProto === 'trojan') {
+    const p = new URLSearchParams({ type:'tcp', security:'tls' });
+    if (g('tj-sni')) p.set('sni', g('tj-sni'));
+    uri = `trojan://${g('tj-pass')}@${g('tj-host')}:${g('tj-port')}?${p}#${encodeURIComponent(g('tj-remark')||'proxy')}`;
+  } else if (curProto === 'ss') {
+    uri = `ss://${btoa(g('ss-method')+':'+g('ss-pass'))}@${g('ss-host')}:${g('ss-port')}#${encodeURIComponent(g('ss-remark')||'proxy')}`;
+  } else if (curProto === 'hy2') {
+    const p = new URLSearchParams(); if (g('hy-sni')) p.set('sni', g('hy-sni'));
+    uri = `hysteria2://${g('hy-pass')}@${g('hy-host')}:${g('hy-port')}?${p}#${encodeURIComponent(g('hy-remark')||'proxy')}`;
+  }
+  document.getElementById('built-uri').textContent = uri;
+  document.getElementById('builder-output').style.display = 'block';
+  document.getElementById('qr-builder').innerHTML = '';
+}
+
+function clearBuilder() {
+  document.querySelectorAll('#tab-builder input, #tab-builder select').forEach(el => { if(el.tagName==='SELECT') el.selectedIndex=0; else el.value=''; });
+  document.getElementById('builder-output').style.display = 'none';
+}
+
+// ---- BATCH ----
+function batchConvert() {
+  const lines = document.getElementById('batch-input').value.trim().split('\n').filter(l => l.trim());
+  const proxies = lines.map(l => parseAnyProxy(l.trim())).filter(Boolean);
+  let out = '';
+  if (bFmt === 'clash') {
+    out = 'proxies:\n';
+    proxies.forEach(p => {
+      const n = escYaml(p.remark || p.ps || `${p.host}:${p.port}`);
+      if (p.type === 'http') out += `  - {name: "${n}", type: http, server: ${p.host}, port: ${p.port}${p.user?`, username: "${p.user}", password: "${p.pass}"`:''}}\n`;
+      else if (p.type === 'socks5') out += `  - {name: "${n}", type: socks5, server: ${p.host}, port: ${p.port}${p.user?`, username: "${p.user}", password: "${p.pass}"`:''}}\n`;
+      else if (p.type === 'vmess') out += `  - {name: "${n}", type: vmess, server: ${p.host}, port: ${p.port}, uuid: ${p.uuid||p.id}, alterId: ${p.aid||0}, cipher: auto, tls: ${!!(p.tls)}, network: ${p.net||'tcp'}}\n`;
+      else if (p.type === 'vless') out += `  - {name: "${n}", type: vless, server: ${p.host}, port: ${p.port}, uuid: ${p.uuid}, tls: ${p.security==='tls'||p.security==='reality'}, servername: ${p.sni||''}, network: ${p.network||p.type_||'tcp'}}\n`;
+      else if (p.type === 'trojan') out += `  - {name: "${n}", type: trojan, server: ${p.host}, port: ${p.port}, password: ${p.password}, sni: ${p.sni||p.host}}\n`;
+      else if (p.type === 'ss') out += `  - {name: "${n}", type: ss, server: ${p.host}, port: ${p.port}, cipher: ${p.cipher}, password: "${p.password}"}\n`;
+      else if (p.type === 'hysteria2') out += `  - {name: "${n}", type: hysteria2, server: ${p.host}, port: ${p.port}, password: "${p.password}", sni: ${p.sni||p.host}}\n`;
+    });
+  } else if (bFmt === 'singbox') {
+    const arr = proxies.map(p => {
+      const name = p.remark||p.ps||`${p.host}:${p.port}`;
+      if (p.type === 'http') return { type:'http', tag: name, server: p.host, server_port: +p.port, username: p.user, password: p.pass };
+      if (p.type === 'socks5') return { type:'socks', tag: name, server: p.host, server_port: +p.port, username: p.user, password: p.pass, version: '5' };
+      if (p.type === 'vmess') return { type:'vmess', tag: name, server: p.host, server_port: +p.port, uuid: p.uuid||p.id, alter_id: +(p.aid||0) };
+      if (p.type === 'vless') return { type:'vless', tag: name, server: p.host, server_port: +p.port, uuid: p.uuid, tls: { enabled: p.security==='tls', server_name: p.sni||p.host } };
+      if (p.type === 'trojan') return { type:'trojan', tag: name, server: p.host, server_port: +p.port, password: p.password, tls: { enabled: true, server_name: p.sni||p.host } };
+      if (p.type === 'ss') return { type:'shadowsocks', tag: name, server: p.host, server_port: +p.port, method: p.cipher, password: p.password };
+      if (p.type === 'hysteria2') return { type:'hysteria2', tag: name, server: p.host, server_port: +p.port, password: p.password, tls: { enabled: true, server_name: p.sni||p.host } };
+      return null;
+    }).filter(Boolean);
+    out = JSON.stringify({ outbounds: arr }, null, 2);
+  } else if (bFmt === 'v2ray') {
+    const arr = proxies.map(p => {
+      if (p.type === 'vmess') return { protocol:'vmess', tag: p.remark||'proxy', settings:{ vnext:[{ address: p.host, port: +p.port, users:[{id: p.uuid||p.id, alterId: +(p.aid||0), security:'auto'}] }] }};
+      if (p.type === 'trojan') return { protocol:'trojan', tag: p.remark||'proxy', settings:{ servers:[{ address: p.host, port: +p.port, password: p.password }] }};
+      if (p.type === 'ss') return { protocol:'shadowsocks', tag: p.remark||'proxy', settings:{ servers:[{ address: p.host, port: +p.port, method: p.cipher, password: p.password }] }};
+      return null;
+    }).filter(Boolean);
+    out = JSON.stringify(arr, null, 2);
+  } else if (bFmt === 'uri') {
+    out = proxies.map(p => proxyToUri(p)).join('\n');
+  } else if (bFmt === 'hpu') {
+    out = proxies.map(p => {
+      if (p.type === 'http' || p.type === 'socks5') return `${p.host}:${p.port}:${p.user||''}:${p.pass||''}`;
+      return `${p.host}:${p.port}`;
+    }).join('\n');
+  }
+  document.getElementById('batch-out').textContent = out;
+  document.getElementById('batch-output').style.display = 'block';
+}
+
+// ---- QR ----
+function genQRManual() {
+  const text = document.getElementById('qr-input').value.trim();
+  if (!text) return;
+  const p = parseAnyProxy(text);
+  const uri = p ? proxyToUri(p) : text;
+  const out = document.getElementById('qr-manual-out');
+  const id = 'qrm-' + (++_qrCtr);
+  out.innerHTML = `<div class="qr-wrap"><div id="${id}"></div><p>Shadowrocket / V2RayNG / Sing-Box / Hiddify</p><button class="btn sm" onclick="dlQR('${id}')">Tải ảnh QR</button></div>`;
+  try { new QRCode(document.getElementById(id), { text: uri, width:220, height:220, colorDark:'#000', colorLight:'#fff', correctLevel: QRCode.CorrectLevel.M }); } catch(e) { out.innerHTML='<p style="color:var(--red)">Lỗi tạo QR: '+e.message+'</p>'; }
+}
+
+function genQRFromEl(srcId, destId) {
+  const uri = document.getElementById(srcId).textContent.trim();
+  const dest = document.getElementById(destId);
+  const id = 'qrb-' + (++_qrCtr);
+  dest.innerHTML = `<div class="qr-wrap"><div id="${id}"></div><p>Shadowrocket / V2RayNG / Sing-Box / Hiddify</p><button class="btn sm" onclick="dlQR('${id}')">Tải ảnh QR</button></div>`;
+  try { new QRCode(document.getElementById(id), { text: uri, width:200, height:200, colorDark:'#000', colorLight:'#fff', correctLevel: QRCode.CorrectLevel.M }); } catch(e) {}
+}
+
+function dlQR(id) {
+  const canvas = document.querySelector('#'+id+' canvas');
+  if (!canvas) { const img = document.querySelector('#'+id+' img'); if(img){const a=document.createElement('a');a.href=img.src;a.download='proxy-qr.png';a.click();} return; }
+  const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = 'proxy-qr.png'; a.click();
+}
+
+// ---- CHECKER ----
+function checkProxy() {
+  const lines = document.getElementById('check-input').value.trim().split('\n').filter(l=>l.trim());
+  const out = document.getElementById('check-output');
+  out.innerHTML = '';
+  lines.forEach(line => {
+    const p = parseAnyProxy(line.trim());
+    if (!p) {
+      out.innerHTML += `<div class="proxy-card"><span class="badge err">Không nhận diện được</span> <span style="font-size:11px;color:var(--text2)">${escHtml(line)}</span></div>`;
+      return;
+    }
+    const rows = Object.entries(p).filter(([k,v]) => !['type','remark'].includes(k) && v !== undefined && v !== '' && v !== null)
+      .map(([k,v]) => `<div class="info-row"><span class="info-label">${k}</span><span class="info-val">${escHtml(String(v))}</span></div>`).join('');
+    const uri = proxyToUri(p);
+    out.innerHTML += `<div class="proxy-card"><div class="proxy-card-header"><span class="badge ok">${p.type.toUpperCase()} — Hợp lệ</span><button class="btn sm" onclick="copyStr('${escAttr(uri)}')">Sao chép URI</button></div>${rows}</div>`;
+  });
+}
+
+// ---- UTILS ----
+function downloadText(elId, name) {
+  const text = document.getElementById(elId).textContent;
+  const ext = bFmt === 'clash' ? 'yaml' : bFmt === 'hpu' || bFmt === 'uri' ? 'txt' : 'json';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:'text/plain'})); a.download = `${name}.${ext}`; a.click();
+}
+function copyEl(id) { copyStr(document.getElementById(id).textContent || document.getElementById(id).value || ''); }
+function copyStr(str) {
+  navigator.clipboard.writeText(str).then(() => showToast('Đã sao chép!')).catch(() => {
+    const ta = document.createElement('textarea'); ta.value = str; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showToast('Đã sao chép!');
+  });
+}
+function showToast(msg) {
+  const t = document.getElementById('toast'); t.textContent = msg||'Đã sao chép!'; t.style.opacity = '1';
+  setTimeout(() => t.style.opacity = '0', 1800);
+}
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escAttr(s) { return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
+function escYaml(s) { return String(s).replace(/"/g,'\\"'); }
+</script>
+</body>
+</html>
